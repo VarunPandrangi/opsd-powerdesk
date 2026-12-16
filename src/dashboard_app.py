@@ -1,10 +1,8 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
 import os
 import yaml
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 
 # Page Config
 st.set_page_config(page_title="OPSD PowerDesk Dashboard", layout="wide")
@@ -35,13 +33,15 @@ def load_data(country_code):
             return pd.DataFrame(), pd.DataFrame()
 
     # Set Index
-    df.set_index('timestamp', inplace=True)
+    df['timestamp'] = pd.to_datetime(df['timestamp'], utc=True)
+    df = df.set_index('timestamp').sort_index()
     
     # Load Updates Log
     update_path = os.path.join(OUTPUT_DIR, f'{country_code}_online_updates.csv')
     if os.path.exists(update_path):
         df_updates = pd.read_csv(update_path, parse_dates=['timestamp'])
-        df_updates.set_index('timestamp', inplace=True)
+        df_updates['timestamp'] = pd.to_datetime(df_updates['timestamp'], utc=True)
+        df_updates = df_updates.set_index('timestamp').sort_index()
     else:
         df_updates = pd.DataFrame()
 
@@ -61,8 +61,8 @@ if df.empty:
 min_time = df.index.min()
 max_time = df.index.max()
 
-# Default: End of data
-default_time = max_time
+# Start with a visible 24-hour forecast wherever available.
+default_time = max(min_time, max_time - pd.Timedelta(hours=24))
 
 st.sidebar.markdown("---")
 st.sidebar.header("Simulation Control")
@@ -90,14 +90,14 @@ mask_future = (df.index > current_time) & (df.index <= current_time + pd.Timedel
 df_future = df.loc[mask_future]
 
 # --- KPI Tiles ---
-st.markdown(f"### 🇪🇺 {selected_country} Power Grid Status")
+st.title(f"{selected_country} Load Forecast Replay")
 st.markdown(f"**Current Time:** {current_time.strftime('%Y-%m-%d %H:%M UTC')}")
 
 kpi1, kpi2, kpi3, kpi4 = st.columns(4)
 
 # 1. Rolling 7d MASE
 # We calculate this on the fly for the *visible* history window (last 7 days of it)
-history_7d = df_history.last('7D')
+history_7d = df_history[df_history.index > current_time - pd.Timedelta(days=7)]
 mase_val = "N/A"
 if len(history_7d) > 24:
     mae = (history_7d['y_true'] - history_7d['yhat']).abs().mean()
@@ -119,7 +119,7 @@ if len(history_7d) > 0:
 kpi2.metric("7d PI Coverage (80%)", cov_val)
 
 # 3. Anomalies Today
-history_24h = df_history.last('24H')
+history_24h = df_history[df_history.index > current_time - pd.Timedelta(hours=24)]
 anom_count = 0
 if len(history_24h) > 0:
     anom_count = history_24h['flag_z'].sum()
@@ -140,7 +140,7 @@ if not df_updates.empty:
 kpi4.metric("Last Online Update", last_update_str, delta=last_reason)
 
 # --- Main Chart ---
-tab1, tab2 = st.tabs(["Live Forecast", "Data View"])
+tab1, tab2 = st.tabs(["Forecast Replay", "Data View"])
 
 with tab1:
     fig = go.Figure()
@@ -149,7 +149,7 @@ with tab1:
     fig.add_trace(go.Scatter(
         x=df_history.index, y=df_history['y_true'],
         mode='lines', name='Actual Load',
-        line=dict(color='black', width=2)
+        line=dict(color='#18827b', width=2)
     ))
 
     # Forecast (History)

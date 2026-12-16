@@ -1,9 +1,6 @@
-pandas
+-r requirements-dashboard.txt
 numpy
 matplotlib
 statsmodels
 scikit-learn
 tensorflow
-streamlit
-pyyaml
-plotly
