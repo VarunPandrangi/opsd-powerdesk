@@ -4,6 +4,8 @@ A day-ahead electricity-demand forecasting and anomaly-detection project for Ger
 
 [Read the project report](time_series_report.pdf) · [Explore the full metrics CSV](outputs/metrics_summary.csv)
 
+![PowerDesk replay with forecast intervals and flagged hours](docs/screenshots/forecast-replay.jpg)
+
 ## Run the dashboard
 
 The dashboard replays saved outputs from the repository. A raw-data download and model training are optional for this workflow.

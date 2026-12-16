@@ -47,10 +47,21 @@ def load_data(country_code):
 
     return df, df_updates
 
-# --- Sidebar ---
-st.sidebar.title("⚡ PowerDesk")
-selected_country = st.sidebar.selectbox("Select Country", COUNTRIES, index=0) # DE default
-
+st.markdown(
+    """<style>
+    .stApp {background:#111915; color:#eef3e9}
+    [data-testid="stHeader"] {background:#111915}
+    .block-container {max-width:1320px;padding-top:3rem}
+    h1 {font-size:clamp(2.8rem,6vw,5.7rem)!important;letter-spacing:-.075em;line-height:1!important;}
+    [data-testid="stMetric"] {border:1px solid #445544;border-top:3px solid #c9ed84;background:#1c2920;padding:.8rem 1rem;color:#f4f8ef}
+    [data-testid="stMetricValue"] {color:#e2f8a8;font-variant-numeric:tabular-nums}
+    </style>""", unsafe_allow_html=True)
+st.title("OPSD PowerDesk")
+st.caption("Replay saved day-ahead electricity forecasts and inspect flagged hours.")
+country_control, time_control = st.columns([1, 3], gap="large")
+with country_control:
+    selected_country = st.selectbox("Power grid", COUNTRIES,
+                                    format_func={"DE": "Germany", "ES": "Spain", "FR": "France"}.get)
 df, df_updates = load_data(selected_country)
 
 if df.empty:
@@ -64,10 +75,8 @@ max_time = df.index.max()
 # Start with a visible 24-hour forecast wherever available.
 default_time = max(min_time, max_time - pd.Timedelta(hours=24))
 
-st.sidebar.markdown("---")
-st.sidebar.header("Simulation Control")
-current_time = st.sidebar.slider(
-    "Current Time (UTC)",
+current_time = time_control.slider(
+    "Replay time (UTC)",
     min_value=min_time.to_pydatetime(),
     max_value=max_time.to_pydatetime(),
     value=default_time.to_pydatetime(),
@@ -90,8 +99,7 @@ mask_future = (df.index > current_time) & (df.index <= current_time + pd.Timedel
 df_future = df.loc[mask_future]
 
 # --- KPI Tiles ---
-st.title(f"{selected_country} Load Forecast Replay")
-st.markdown(f"**Current Time:** {current_time.strftime('%Y-%m-%d %H:%M UTC')}")
+st.caption(current_time.strftime("%d %b %Y · %H:%M UTC"))
 
 kpi1, kpi2, kpi3, kpi4 = st.columns(4)
 
@@ -107,7 +115,7 @@ if len(history_7d) > 24:
         mase = mae / naive_err
         mase_val = f"{mase:.3f}"
 
-kpi1.metric("Rolling 7d MASE", mase_val)
+kpi1.metric("7-day MASE", mase_val, help="Mean absolute error relative to a 24-hour seasonal baseline.")
 
 # 2. 7d PI Coverage
 cov_val = "N/A"
@@ -116,7 +124,7 @@ if len(history_7d) > 0:
     cov = inside.mean() * 100
     cov_val = f"{cov:.1f}%"
 
-kpi2.metric("7d PI Coverage (80%)", cov_val)
+kpi2.metric("7-day interval coverage", cov_val, help="Share of readings within the nominal 80% prediction interval.")
 
 # 3. Anomalies Today
 history_24h = df_history[df_history.index > current_time - pd.Timedelta(hours=24)]
@@ -137,7 +145,7 @@ if not df_updates.empty:
         last_update_str = last_upd.name.strftime('%H:%M')
         last_reason = last_upd['reason']
 
-kpi4.metric("Last Online Update", last_update_str, delta=last_reason)
+kpi4.metric("Last forecast update", last_update_str, help=last_reason or None)
 
 # --- Main Chart ---
 tab1, tab2 = st.tabs(["Forecast Replay", "Data View"])
@@ -149,14 +157,14 @@ with tab1:
     fig.add_trace(go.Scatter(
         x=df_history.index, y=df_history['y_true'],
         mode='lines', name='Actual Load',
-        line=dict(color='#18827b', width=2)
+        line=dict(color='#cee890', width=2.4)
     ))
 
     # Forecast (History)
     fig.add_trace(go.Scatter(
         x=df_history.index, y=df_history['yhat'],
         mode='lines', name='Forecast (Past)',
-        line=dict(color='blue', width=1, dash='dot')
+        line=dict(color='#6bb8f2', width=1, dash='dot')
     ))
 
     # Anomalies
@@ -165,7 +173,7 @@ with tab1:
         fig.add_trace(go.Scatter(
             x=anoms.index, y=anoms['y_true'],
             mode='markers', name='Anomaly',
-            marker=dict(color='red', size=8, symbol='x')
+            marker=dict(color='#ff9c73', size=8, symbol='x')
         ))
 
     # Forecast Cone (Future)
@@ -174,25 +182,31 @@ with tab1:
         fig.add_trace(go.Scatter(
             x=df_future.index, y=df_future['yhat'],
             mode='lines', name='Forecast (Next 24h)',
-            line=dict(color='blue', width=2)
+            line=dict(color='#6bb8f2', width=2)
         ))
         # PI
         fig.add_trace(go.Scatter(
             x=df_future.index.tolist() + df_future.index[::-1].tolist(),
             y=df_future['hi'].tolist() + df_future['lo'][::-1].tolist(),
-            fill='toself', fillcolor='rgba(0,0,255,0.2)',
+            fill='toself', fillcolor='rgba(107,184,242,0.19)',
             line=dict(color='rgba(255,255,255,0)'),
             name='80% PI', showlegend=True
         ))
 
     fig.update_layout(
-        title="Load Forecast & Anomalies",
+        template="plotly_dark",
+        paper_bgcolor="#1c2920", plot_bgcolor="#1c2920",
+        font={"color": "#e6efdf"},
+        legend={"orientation": "h", "y": 1.09},
+        margin={"l": 18, "r": 18, "t": 48, "b": 35},
         xaxis_title="Time (UTC)",
         yaxis_title="Load (MW)",
-        height=500,
+        height=385,
         hovermode="x unified"
     )
-    st.plotly_chart(fig, use_container_width=True)
+    fig.update_xaxes(gridcolor="#38483b")
+    fig.update_yaxes(gridcolor="#38483b")
+    st.plotly_chart(fig, config={"displayModeBar": False})
 
     # --- Anomaly Tape ---
     st.subheader("Anomaly Tape (Last 14 Days)")
@@ -202,7 +216,7 @@ with tab1:
     # Background
     tape_fig.add_trace(go.Scatter(
         x=df_history.index, y=[1]*len(df_history),
-        mode='lines', line=dict(color='#f0f2f6', width=15),
+        mode='lines', line=dict(color='#38483b', width=15),
         hoverinfo='skip', showlegend=False
     ))
     
@@ -217,21 +231,21 @@ with tab1:
         tape_fig.add_trace(go.Scatter(
             x=tape_anoms.index, y=[1]*len(tape_anoms),
             mode='markers',
-            marker=dict(color='red', size=10, symbol='square'),
+            marker=dict(color='#ff9c73', size=10, symbol='square'),
             name='Anomaly',
             text=tape_anoms.index.strftime('%Y-%m-%d %H:%M'),
             hovertemplate='Anomaly: %{text}<extra></extra>'
         ))
         
     tape_fig.update_layout(
-        height=100,
+        height=125,
         yaxis=dict(visible=False, range=[0.9, 1.1]),
         xaxis=dict(visible=True, title="Time"),
         margin=dict(l=10, r=10, t=10, b=30),
         showlegend=False,
-        plot_bgcolor='rgba(0,0,0,0)'
+        plot_bgcolor="#1c2920", paper_bgcolor="#1c2920", font={"color": "#e6efdf"}
     )
-    st.plotly_chart(tape_fig, use_container_width=True)
+    st.plotly_chart(tape_fig, config={"displayModeBar": False})
 
 with tab2:
     st.dataframe(df_history.sort_index(ascending=False))
