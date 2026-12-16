@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { font: 14px system-ui, sans-serif; color: #eef4f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111b28; }
+  main {
+    position: relative;
+    height: 346px;
+    isolation: isolate;
+    background: radial-gradient(ellipse at 48% 42%, #293d51, #111b28 72%);
+  }
+  canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+  canvas:active { cursor: grabbing; }
+  canvas:focus-visible { outline: 2px solid #eef4f9; outline-offset: -4px; }
+  .readout { position: absolute; bottom: 0; left: 0; padding: 14px 16px; pointer-events: none; }
+  .readout strong { display: block; margin-bottom: 3px; }
+  .readout span { color: #c5d3e0; font-size: .82rem; }
+  button {
+    position: absolute; top: 12px; right: 12px; min-height: 42px;
+    padding: 0 12px; border: 1px solid #a5b7ca73;
+    color: #eef4f9; background: #111b28; font: inherit; cursor: pointer;
+  }
+  button:focus-visible { outline: 2px solid #eef4f9; outline-offset: 2px; }
+</style>
+<main>
+  <canvas tabindex="0" aria-label="Interactive 3D chart. Drag or use arrow keys to orbit."></canvas>
+  <aside class="readout"><strong></strong><span>Drag or use arrow keys to rotate</span></aside>
+  <button type="button">Reset view</button>
+</main>
+<script id="chart-data" type="application/json">__CHART_DATA__</script>
+<script>
+  const data = JSON.parse(document.getElementById('chart-data').textContent);
+  document.querySelector('.readout strong').textContent = data.title;
+  const canvas = document.querySelector('canvas');
+  const context = canvas.getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const basePitch = .46;
+  const baseYaw = -.31;
+  let pitch = basePitch;
+  let yaw = baseYaw;
+  let width = 0;
+  let height = 0;
+  let drag = null;
+  let frame;
+
+  function draw() {
+    context.clearRect(0, 0, width, height);
+    if (!width || !height) return;
+    const cx = Math.cos(pitch), sx = Math.sin(pitch);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const scale = Math.min(width / 8, height / 5);
+    function project([x, y, z]) {
+      const depth = z * cy - x * sy;
+      const rotatedY = y * cx - depth * sx;
+      const perspective = 6.5 / (6.5 - (y * sx + depth * cx));
+      return [width / 2 + (x * cy + z * sy) * scale * perspective,
+              height * .49 - rotatedY * scale * perspective];
+    }
+    function path(points, color, lineWidth) {
+      context.beginPath();
+      points.forEach((vertex, index) => {
+        const [x, y] = project(vertex);
+        if (index) context.lineTo(x, y);
+        else context.moveTo(x, y);
+      });
+      context.strokeStyle = color;
+      context.lineWidth = lineWidth;
+      context.stroke();
+    }
+    function label(vertex, text) {
+      const [x, y] = project(vertex);
+      context.fillStyle = '#dfe9f3';
+      context.font = '12px system-ui, sans-serif';
+      context.textAlign = 'center';
+      context.fillText(text, x, y);
+    }
+
+    const grid = '#a9bed054';
+    for (let step = -3; step <= 3; step++) {
+      path([[step, -1.12, -1.45], [step, -1.12, 1.45]], grid, .7);
+    }
+    for (let step = -1; step <= 1; step += .5) {
+      path([[-3, -1.12, step], [3, -1.12, step]], grid, .7);
+    }
+    path([[-3, 1.26, -1.45], [-3, -1.12, -1.45], [3, -1.12, -1.45]], '#cad8e9a0', 1);
+    for (const ribbon of data.ribbons) {
+      const floor = ribbon.points.map(([x, , z]) => [x, -1.12, z]);
+      context.beginPath();
+      for (const point of [...ribbon.points, ...floor.reverse()]) context.lineTo(...project(point));
+      context.closePath();
+      const gradient = context.createLinearGradient(0, height * .2, 0, height * .8);
+      gradient.addColorStop(0, ribbon.color + '59');
+      gradient.addColorStop(1, ribbon.color + '07');
+      context.fillStyle = gradient;
+      context.fill();
+      path(ribbon.points, ribbon.color, 2.6);
+    }
+
+    label([0, -1.36, 1.48], 'Time →');
+    label([-3.32, 1.42, -1.45], data.vertical);
+    label([3.3, -.95, 1.38], data.depth);
+  }
+
+  const resize = new ResizeObserver(([{ contentRect: size }]) => {
+    const ratio = Math.min(devicePixelRatio, 2);
+    width = size.width;
+    height = size.height;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    draw();
+  });
+  resize.observe(canvas);
+
+  function interrupt() { cancelAnimationFrame(frame); }
+  function orbit(dx, dy) {
+    yaw = Math.min(1.12, Math.max(-1.12, yaw + dx));
+    pitch = Math.min(1.1, Math.max(.07, pitch + dy));
+    draw();
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    interrupt();
+    drag = [event.clientX, event.clientY];
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!drag) return;
+    orbit((event.clientX - drag[0]) * .008, (event.clientY - drag[1]) * .006);
+    drag = [event.clientX, event.clientY];
+  });
+  canvas.addEventListener('lostpointercapture', () => { drag = null; });
+  canvas.addEventListener('keydown', event => {
+    const change = { ArrowLeft: [-.11, 0], ArrowRight: [.11, 0], ArrowUp: [0, .09], ArrowDown: [0, -.09] }[event.key];
+    if (!change) return;
+    event.preventDefault();
+    interrupt();
+    orbit(...change);
+  });
+  document.querySelector('button').addEventListener('click', () => {
+    interrupt();
+    pitch = basePitch;
+    yaw = baseYaw;
+    draw();
+  });
+
+  if (!reduced.matches) {
+    const started = performance.now();
+    function arrive(now) {
+      const remaining = Math.max(0, 1 - (now - started) / 1950) ** 3;
+      yaw = baseYaw - .64 * remaining;
+      pitch = basePitch + .29 * remaining;
+      draw();
+      if (remaining && !reduced.matches) frame = requestAnimationFrame(arrive);
+    }
+    frame = requestAnimationFrame(arrive);
+  }
+</script>

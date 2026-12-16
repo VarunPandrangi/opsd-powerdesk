@@ -3,6 +3,7 @@ import pandas as pd
 import os
 import yaml
 import plotly.graph_objects as go
+from depth_chart import render_depth_chart
 
 # Page Config
 st.set_page_config(page_title="OPSD PowerDesk Dashboard", layout="wide")
@@ -49,12 +50,12 @@ def load_data(country_code):
 
 st.markdown(
     """<style>
-    .stApp {background:#111915; color:#eef3e9}
-    [data-testid="stHeader"] {background:#111915}
+    .stApp {background:#121925; color:#eef3fa}
+    [data-testid="stHeader"] {background:#121925}
     .block-container {max-width:1320px;padding-top:3rem}
     h1 {font-size:clamp(2.8rem,6vw,5.7rem)!important;letter-spacing:-.075em;line-height:1!important;}
-    [data-testid="stMetric"] {border:1px solid #445544;border-top:3px solid #c9ed84;background:#1c2920;padding:.8rem 1rem;color:#f4f8ef}
-    [data-testid="stMetricValue"] {color:#e2f8a8;font-variant-numeric:tabular-nums}
+    [data-testid="stMetric"] {border:1px solid #394758;border-top:3px solid #ffbd91;background:#1b293a;padding:.8rem 1rem;color:#f4f8ff}
+    [data-testid="stMetricValue"] {color:#ffd2b5;font-variant-numeric:tabular-nums}
     </style>""", unsafe_allow_html=True)
 st.title("OPSD PowerDesk")
 st.caption("Replay saved day-ahead electricity forecasts and inspect flagged hours.")
@@ -148,7 +149,7 @@ if not df_updates.empty:
 kpi4.metric("Last forecast update", last_update_str, help=last_reason or None)
 
 # --- Main Chart ---
-tab1, tab2 = st.tabs(["Forecast Replay", "Data View"])
+tab1, tab3d, tab2 = st.tabs(["Forecast Replay", "3D Load and Error", "Data View"])
 
 with tab1:
     fig = go.Figure()
@@ -157,7 +158,7 @@ with tab1:
     fig.add_trace(go.Scatter(
         x=df_history.index, y=df_history['y_true'],
         mode='lines', name='Actual Load',
-        line=dict(color='#cee890', width=2.4)
+        line=dict(color='#ffbd91', width=2.4)
     ))
 
     # Forecast (History)
@@ -195,8 +196,8 @@ with tab1:
 
     fig.update_layout(
         template="plotly_dark",
-        paper_bgcolor="#1c2920", plot_bgcolor="#1c2920",
-        font={"color": "#e6efdf"},
+        paper_bgcolor="#1b293a", plot_bgcolor="#1b293a",
+        font={"color": "#e6effa"},
         legend={"orientation": "h", "y": 1.09},
         margin={"l": 18, "r": 18, "t": 48, "b": 35},
         xaxis_title="Time (UTC)",
@@ -204,8 +205,8 @@ with tab1:
         height=385,
         hovermode="x unified"
     )
-    fig.update_xaxes(gridcolor="#38483b")
-    fig.update_yaxes(gridcolor="#38483b")
+    fig.update_xaxes(gridcolor="#394a62")
+    fig.update_yaxes(gridcolor="#394a62")
     st.plotly_chart(fig, config={"displayModeBar": False})
 
     # --- Anomaly Tape ---
@@ -216,7 +217,7 @@ with tab1:
     # Background
     tape_fig.add_trace(go.Scatter(
         x=df_history.index, y=[1]*len(df_history),
-        mode='lines', line=dict(color='#38483b', width=15),
+        mode='lines', line=dict(color='#394a62', width=15),
         hoverinfo='skip', showlegend=False
     ))
     
@@ -243,9 +244,27 @@ with tab1:
         xaxis=dict(visible=True, title="Time"),
         margin=dict(l=10, r=10, t=10, b=30),
         showlegend=False,
-        plot_bgcolor="#1c2920", paper_bgcolor="#1c2920", font={"color": "#e6efdf"}
+        plot_bgcolor="#1b293a", paper_bgcolor="#1b293a", font={"color": "#e6effa"}
     )
     st.plotly_chart(tape_fig, config={"displayModeBar": False})
+
+with tab3d:
+    trajectory = df_history[["y_true", "yhat"]].dropna().tail(96)
+    if trajectory.empty:
+        st.info("No paired load and forecast readings are available for this replay window.")
+    else:
+        errors = trajectory["y_true"] - trajectory["yhat"]
+        hours = (trajectory.index - trajectory.index[0]).total_seconds() / 3600
+        render_depth_chart(
+            [
+                (hours, trajectory["y_true"], errors, "#ffbd91"),
+                (hours, trajectory["yhat"], errors * 0, "#9bc5ff"),
+            ],
+            title="Actual load in copper · Forecast in blue",
+            vertical="Load (MW)",
+            depth="Error (MW)",
+        )
+        st.caption("Last 96 paired observations. Error is actual load minus forecast. The blue trajectory marks zero error.")
 
 with tab2:
     st.dataframe(df_history.sort_index(ascending=False))
