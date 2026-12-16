@@ -37,3 +37,18 @@ python run_pipeline.py
 ```
 
 The pipeline cleans the data, fits and evaluates both forecasters, applies rolling z-score and CUSUM checks to residuals, trains the secondary anomaly classifier, then runs an online adaptation simulation. Regenerating forecasts can take substantially longer than launching the dashboard and updates files in `outputs/`.
+
+## Review anomaly alerts
+
+```mermaid
+flowchart LR
+  A["Hourly electricity demand"] --> B["Chronological forecast backtests"]
+  B --> C["Residuals and forecast intervals"]
+  C --> D["Rule-derived flags"]
+  D --> E["Dashboard replay"]
+  C --> F["Chronological classifier evaluation"]
+```
+
+The replay gives an analyst a place to inspect a flagged hour alongside observed load, forecast, interval and the surrounding timeline. The saved forecasts describe historical experiments. In particular, the recorded SARIMA backtest uses observed generation inputs where those columns are available.
+
+Run `python src/anomaly_ml.py` with the scientific requirements installed to evaluate the secondary classifier on the checked-in residuals. Its thresholds are selected on a chronological validation slice before scoring a later test slice. Labels come from residual and interval rules. In the [reported holdout](outputs/anomaly_ml_eval.json), average precision was **0.475** against a **3.8%** positive rate on 2,219 examples.
