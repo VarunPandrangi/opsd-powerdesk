@@ -53,12 +53,17 @@ st.markdown(
     .stApp {background:#121925; color:#eef3fa}
     [data-testid="stHeader"] {background:#121925}
     .block-container {max-width:1320px;padding-top:3rem}
-    h1 {font-size:clamp(2.8rem,6vw,5.7rem)!important;letter-spacing:-.075em;line-height:1!important;}
+    .grid-masthead {padding:clamp(14px,3vw,35px);border-bottom:3px solid #ffbd91;background:radial-gradient(ellipse at 80% 100%,#30456a,#192538 55%,#142031);}
+    .grid-masthead h1 {font-size:clamp(2.65rem,5.5vw,5.1rem)!important;letter-spacing:-.065em;line-height:.95!important;margin:0;}
+    .grid-masthead p {margin:.7rem 0 0;color:#cfdaed;}
     [data-testid="stMetric"] {border:1px solid #394758;border-top:3px solid #ffbd91;background:#1b293a;padding:.8rem 1rem;color:#f4f8ff}
     [data-testid="stMetricValue"] {color:#ffd2b5;font-variant-numeric:tabular-nums}
     </style>""", unsafe_allow_html=True)
-st.title("OPSD PowerDesk")
-st.caption("Replay saved day-ahead electricity forecasts and inspect flagged hours.")
+st.markdown(
+    '<header class="grid-masthead"><h1>OPSD PowerDesk</h1>'
+    '<p>Replay day-ahead electricity forecasts and review the hours that departed from expectations.</p></header>',
+    unsafe_allow_html=True,
+)
 country_control, time_control = st.columns([1, 3], gap="large")
 with country_control:
     selected_country = st.selectbox("Power grid", COUNTRIES,
@@ -152,24 +157,38 @@ kpi4.metric("Last forecast update", last_update_str, help=last_reason or None)
 tab1, tab3d, tab2 = st.tabs(["Forecast Replay", "3D Load and Error", "Data View"])
 
 with tab1:
+    window, alert_column = st.columns([1.45, 1], gap="large")
+    hours = window.radio("History window", (24, 72, 336), index=2,
+                         format_func={24: "24 hours", 72: "3 days", 336: "14 days"}.get, horizontal=True)
+    visible_history = df_history.loc[df_history.index > current_time - pd.Timedelta(hours=hours)]
+    flagged = visible_history.loc[visible_history['flag_z'].eq(1), ['y_true', 'yhat']].copy()
+    with alert_column.expander(f"Flagged hours in view ({len(flagged)})", expanded=True):
+        if flagged.empty:
+            st.caption("No residual alerts in this window.")
+        else:
+            flagged["Error"] = flagged['y_true'] - flagged['yhat']
+            st.dataframe(
+                flagged.rename(columns={'y_true': "Actual MW", 'yhat': "Forecast MW"})
+                .sort_index(ascending=False).head(5).round(0),
+            )
     fig = go.Figure()
 
     # Actuals
     fig.add_trace(go.Scatter(
-        x=df_history.index, y=df_history['y_true'],
+        x=visible_history.index, y=visible_history['y_true'],
         mode='lines', name='Actual Load',
         line=dict(color='#ffbd91', width=2.4)
     ))
 
     # Forecast (History)
     fig.add_trace(go.Scatter(
-        x=df_history.index, y=df_history['yhat'],
+        x=visible_history.index, y=visible_history['yhat'],
         mode='lines', name='Forecast (Past)',
         line=dict(color='#6bb8f2', width=1, dash='dot')
     ))
 
     # Anomalies
-    anoms = df_history[df_history['flag_z'] == 1]
+    anoms = visible_history[visible_history['flag_z'] == 1]
     if not anoms.empty:
         fig.add_trace(go.Scatter(
             x=anoms.index, y=anoms['y_true'],
@@ -216,17 +235,17 @@ with tab1:
     
     # Background
     tape_fig.add_trace(go.Scatter(
-        x=df_history.index, y=[1]*len(df_history),
+        x=visible_history.index, y=[1]*len(visible_history),
         mode='lines', line=dict(color='#394a62', width=15),
         hoverinfo='skip', showlegend=False
     ))
     
     # Anomalies (Z-score or CUSUM)
     # Check if flag_cusum exists
-    if 'flag_cusum' in df_history.columns:
-        tape_anoms = df_history[(df_history['flag_z'] == 1) | (df_history['flag_cusum'] == 1)]
+    if 'flag_cusum' in visible_history.columns:
+        tape_anoms = visible_history[(visible_history['flag_z'] == 1) | (visible_history['flag_cusum'] == 1)]
     else:
-        tape_anoms = df_history[df_history['flag_z'] == 1]
+        tape_anoms = visible_history[visible_history['flag_z'] == 1]
         
     if not tape_anoms.empty:
         tape_fig.add_trace(go.Scatter(

@@ -6,6 +6,8 @@ A day-ahead electricity-demand forecasting and anomaly-detection project for Ger
 
 ![PowerDesk 3D replay showing measured load and forecast errors over time](docs/screenshots/load-in-depth.jpg)
 
+[Forecast replay and alert review](docs/screenshots/fresh-powerdesk-replay.jpg) lets you switch the plotted history window and inspect the latest flagged hours within that window.
+
 The **3D Load and Error** tab plots the last 96 paired observations against the zero-error forecast plane. Drag the chart or use the arrow keys to rotate it.
 
 ## Run the dashboard
