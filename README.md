@@ -4,9 +4,9 @@ A day-ahead electricity-demand forecasting and anomaly-detection project for Ger
 
 [Read the project report](time_series_report.pdf) · [Explore the full metrics CSV](outputs/metrics_summary.csv)
 
-![PowerDesk replay with forecast intervals and flagged hours](docs/screenshots/forecast-replay.jpg)
+![PowerDesk 3D replay showing measured load and forecast errors over time](docs/screenshots/load-in-depth.jpg)
 
-[3D load and error view](docs/screenshots/load-in-depth.jpg) plots the last 96 paired observations against the zero-error forecast plane. Drag the chart or use the arrow keys to rotate it.
+The **3D Load and Error** tab plots the last 96 paired observations against the zero-error forecast plane. Drag the chart or use the arrow keys to rotate it.
 
 ## Run the dashboard
 
