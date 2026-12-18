@@ -1,5 +1,7 @@
 # OPSD PowerDesk
 
+[Workflow overview](#workflow-overview) · [Quick check](#quick-check) · [Screens and results](#screens-and-results)
+
 A day-ahead electricity-demand forecasting and anomaly-detection project for Germany, France, and Spain. It compares SARIMA and GRU models over a 24-hour horizon using hourly Open Power System Data.
 
 [Read the project report](time_series_report.pdf) · [Explore the full metrics CSV](outputs/metrics_summary.csv)
@@ -60,3 +62,28 @@ flowchart LR
 The replay gives an analyst a place to inspect a flagged hour alongside observed load, forecast, interval and the surrounding timeline. The saved forecasts describe historical experiments. In particular, the recorded SARIMA backtest uses observed generation inputs where those columns are available.
 
 Run `python src/anomaly_ml.py` with the scientific requirements installed to evaluate the secondary classifier on the checked-in residuals. Its thresholds are selected on a chronological validation slice before scoring a later test slice. Labels come from residual and interval rules. In the [reported holdout](outputs/anomaly_ml_eval.json), average precision was **0.475** against a **3.8%** positive rate on 2,219 examples.
+
+## Workflow overview
+
+![Forecast replay workflow](docs/workflow.svg)
+
+1. Select a grid.
+2. Set the replay time.
+3. Compare load values.
+4. Review flagged hours.
+
+## Quick check
+
+1. Open Forecast Replay.
+2. Select France.
+3. Set the history window.
+4. Expand the flagged hours.
+5. Compare the actual load and forecast for one row.
+
+**Expected result.** The chart uses the selected history window. The alert table shows actual load, forecast load, and error.
+
+**If the check fails.** Use a longer history window if the table has no flagged hours. Check the replay timestamp because the sample grid uses historical data.
+
+## Screens and results
+
+![Three-dimensional load and forecast error view](docs/screenshots/load-in-depth.jpg)
