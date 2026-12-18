@@ -77,12 +77,12 @@ def calculate_metrics(y_true, y_pred, y_train_history, seasonality=24):
     rmse = np.sqrt(mse)
     
     mask = y_true != 0
-    mape = np.mean(np.abs((y_true[mask] - y_pred[mask]) / y_true[mask])) * 100
+    mape = np.mean(np.abs((y_true[mask] - y_pred[mask]) / y_true[mask])) * 100 if mask.any() else np.nan
     smape = 200 * np.mean(np.abs(y_true - y_pred) / (np.abs(y_true) + np.abs(y_pred) + 1e-10))
     
-    y_train_vals = y_train_history.values if hasattr(y_train_history, 'values') else y_train_history
+    y_train_vals = np.asarray(y_train_history)
     naive_errors = np.abs(y_train_vals[seasonality:] - y_train_vals[:-seasonality])
-    d = np.mean(naive_errors)
+    d = np.mean(naive_errors) if len(naive_errors) else np.nan
     
     mae = mean_absolute_error(y_true, y_pred)
     mase = mae / d if d != 0 else np.nan
@@ -119,22 +119,20 @@ def run_sarima_backtest(train_df, eval_df, train_exog, eval_exog, order, seasona
     predictions = []
     
     for i in range(0, n_steps, stride):
-        if i + stride > n_steps:
-            break
-            
         horizon_start = i
-        horizon_end = i + stride
+        horizon_end = min(i + stride, n_steps)
+        horizon_steps = horizon_end - horizon_start
         
         exog_forecast = eval_exog.iloc[horizon_start:horizon_end]
         
-        pred_res = current_results.get_forecast(steps=stride, exog=exog_forecast)
+        pred_res = current_results.get_forecast(steps=horizon_steps, exog=exog_forecast)
         yhat = pred_res.predicted_mean
         conf_int = pred_res.conf_int(alpha=0.2)
         
         chunk_dates = eval_df.index[horizon_start:horizon_end]
         chunk_actuals = eval_df['load'].iloc[horizon_start:horizon_end]
         
-        for j in range(stride):
+        for j in range(horizon_steps):
             predictions.append({
                 'timestamp': chunk_dates[j],
                 'y_true': chunk_actuals.iloc[j],
