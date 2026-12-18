@@ -4,7 +4,9 @@ A day-ahead electricity-demand forecasting and anomaly-detection project for Ger
 
 [Read the project report](time_series_report.pdf) · [Explore the full metrics CSV](outputs/metrics_summary.csv)
 
-![PowerDesk 3D replay showing measured load and forecast errors over time](docs/screenshots/load-in-depth.jpg)
+![OPSD PowerDesk showing grid forecast replay](docs/screenshots/readme-preview.jpg)
+
+[PowerDesk 3D replay showing measured load and forecast errors over time](docs/screenshots/load-in-depth.jpg)
 
 [Forecast replay and alert review](docs/screenshots/fresh-powerdesk-replay.jpg) lets you switch the plotted history window and inspect the latest flagged hours within that window.
 
