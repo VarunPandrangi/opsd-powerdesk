@@ -31,12 +31,12 @@ def load_data():
     clean_path = os.path.join(OUTPUT_DIR, f'{COUNTRY}_cleaned.csv')
     df = pd.read_csv(clean_path, parse_dates=['timestamp'])
     df.set_index('timestamp', inplace=True)
-    df = df.asfreq('H')
+    df = df.asfreq('h')
     df['load'] = df['load'].ffill()
     
     # Exogenous
     df['hour'] = df.index.hour
-    df['dayofweek'] = df.index.dayofweek
+    df['dayofweek'] = df.index.day_of_week
     
     hour_dummies = pd.get_dummies(df['hour'], prefix='h', drop_first=True).astype(float)
     dow_dummies = pd.get_dummies(df['dayofweek'], prefix='d', drop_first=True).astype(float)

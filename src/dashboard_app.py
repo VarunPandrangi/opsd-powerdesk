@@ -154,7 +154,7 @@ if not df_updates.empty:
 kpi4.metric("Last forecast update", last_update_str, help=last_reason or None)
 
 # --- Main Chart ---
-tab1, tab3d, tab2 = st.tabs(["Forecast Replay", "3D Load and Error", "Data View"])
+tab1, tab3d, tab2, comparison = st.tabs(["Forecast Replay", "3D Load and Error", "Data View", "Day-ahead benchmark"])
 
 with tab1:
     window, alert_column = st.columns([1.45, 1], gap="large")
@@ -287,3 +287,39 @@ with tab3d:
 
 with tab2:
     st.dataframe(df_history.sort_index(ascending=False))
+
+with comparison:
+    st.subheader(f"{selected_country} · Does the model beat last week?")
+    st.caption("Separate test period · UTC · Choose a date below. The replay slider does not affect this tab.")
+    path = os.path.join(OUTPUT_DIR, f"{selected_country}_day_ahead.csv")
+    if not os.path.isfile(path):
+        st.info("Run python -m src.day_ahead to build this grid's comparison.")
+    else:
+        data = pd.read_csv(path, index_col="timestamp", parse_dates=True)
+        weekly_error = (data.actual - data.last_week).abs().mean()
+        model_error = (data.actual - data.prediction).abs().mean()
+        inside = data.actual.between(data.lower, data.upper).mean()
+        baseline_col, model_col, coverage_col = st.columns(3)
+        baseline_col.metric("Last week MAE", f"{weekly_error:,.0f} MW")
+        model_col.metric("Boosted model MAE", f"{model_error:,.0f} MW")
+        coverage_col.metric("Inside the 90% band", f"{inside:.1%}")
+        st.caption(f"Based on {len(data):,} paired hours. Bands use earlier errors by hour. Actual coverage can fall below 90%.")
+        days = sorted(set(data.index.date), reverse=True)
+        day = st.selectbox("Forecast day (UTC)", days)
+        sample = data.loc[data.index.date == day].reindex(pd.date_range(str(day), periods=24, freq="h", tz="UTC"))
+        chart = go.Figure()
+        chart.add_scatter(x=sample.index, y=sample.upper, line_width=0, showlegend=False, hoverinfo="skip")
+        chart.add_scatter(x=sample.index, y=sample.lower, line_width=0, name="90% band",
+                          fill="tonexty", fillcolor="rgba(85,145,207,.19)", hoverinfo="skip")
+        for field, label, color, style in [
+            ("last_week", "Last week", "#8b8f9f", "dot"),
+            ("prediction", "Boosted model", "#518dd2", "solid"),
+            ("actual", "Observed", "#db8649", "solid"),
+        ]:
+            chart.add_scatter(x=sample.index, y=sample[field], name=label,
+                              line=dict(color=color, dash=style, width=2.5), mode="lines")
+        chart.update_xaxes(tickformat="%H:%M")
+        chart.update_layout(height=350, hovermode="x unified", yaxis_title="Demand (MW)",
+                            margin=dict(t=12, b=25), legend=dict(orientation="h"))
+        st.plotly_chart(chart, use_container_width=True)
+        st.download_button("Export benchmark CSV", data.to_csv(), f"{selected_country}-day-ahead.csv", "text/csv")

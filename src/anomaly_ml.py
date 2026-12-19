@@ -39,7 +39,7 @@ def load_examples(output_dir, country):
     })
     examples = anomalies.join(historical_features, on="timestamp", validate="many_to_one")
     examples["hour"] = examples["timestamp"].dt.hour
-    examples["dayofweek"] = examples["timestamp"].dt.dayofweek
+    examples["dayofweek"] = examples["timestamp"].dt.day_of_week
     return examples.dropna(subset=FEATURES)
 
 

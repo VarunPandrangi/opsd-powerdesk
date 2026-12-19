@@ -27,6 +27,20 @@ Open `http://localhost:8501`, choose a country, and move the timeline to inspect
 
 ![Select a grid, replay time, and history window.](docs/screenshots/fresh-powerdesk-replay.jpg)
 
+## Day-ahead benchmark
+
+![Compare the French grid forecast with measured demand and the prior week.](docs/screenshots/day-ahead.jpg)
+
+Choose **Day-ahead benchmark**. Select a date to compare the recorded load, a weekly baseline and a gradient-boosted forecast. Download the paired hours as CSV. Regenerate the [report](outputs/day_ahead.json) with `python -m src.day_ahead` after you install `requirements.txt`.
+
+| Grid | Test hours | Last week MAE (MW) | Boosted MAE (MW) | Coverage of nominal 90% band |
+| --- | ---: | ---: | ---: | ---: |
+| Germany | 5,040 | 2,142.63 | 1,542.49 | 84.76% |
+| Spain | 5,060 | 1,163.90 | 788.39 | 85.06% |
+| France | 5,048 | 2,377.54 | 1,558.51 | 92.43% |
+
+The model uses calendar features and demand from at least 24 hours earlier. It does not need future wind or solar measurements. The first 80% of hours train the model. The next 10% set a separate error band for each hour of day. The final 10% measure performance. Splits start at midnight UTC. The comparison skips hours with missing targets or missing weekly lags. Coverage fell below the target in Germany and Spain. Treat the band as an estimate.
+
 ## Saved test results
 
 The table reports sMAPE on the held-out split from the [saved benchmark](outputs/metrics_summary.csv). Lower is better.
@@ -48,7 +62,7 @@ python run_pipeline.py
 
 The pipeline cleans the data, fits and evaluates both forecasters, applies rolling z-score and CUSUM checks to residuals, trains the secondary anomaly classifier, then runs an online adaptation simulation. Regenerating forecasts can take substantially longer than launching the dashboard and updates files in `outputs/`.
 
-The SARIMAX backtest scores the last forecast window even if it contains fewer than 24 hours. MAPE is undefined when all actual values are zero. MASE is undefined when the training series cannot provide a seasonal scale.
+The SARIMAX and GRU backtests score the last forecast window even if it contains fewer than 24 hours. For the GRU, supply at least 192 consecutive training hours. The first evaluation hour must follow the last training hour. Run `python -m unittest test_gru` with the training dependencies to check these boundaries. MAPE is undefined when all actual values are zero. MASE is undefined when the training series cannot provide a seasonal scale.
 
 ## Review anomaly alerts
 

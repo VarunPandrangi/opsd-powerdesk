@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 import pandas as pd
 import numpy as np
 import os
@@ -33,12 +35,12 @@ def load_data(country_code):
     file_path = os.path.join(OUTPUT_DIR, f'{country_code}_cleaned.csv')
     df = pd.read_csv(file_path, parse_dates=['timestamp'])
     df.set_index('timestamp', inplace=True)
-    df = df.asfreq('H')
+    df = df.asfreq('h')
     df['load'] = df['load'].ffill()
     
     # Add exogenous features
     df['hour'] = df.index.hour
-    df['dayofweek'] = df.index.dayofweek
+    df['dayofweek'] = df.index.day_of_week
     
     # Hour one-hots (drop first to avoid dummy trap)
     hour_dummies = pd.get_dummies(df['hour'], prefix='h', drop_first=True).astype(float)
@@ -202,6 +204,14 @@ def run_gru_backtest(train_df, eval_df):
     seq_length = 168
     horizon = 24
     
+    if len(train_df) < seq_length + horizon:
+        raise ValueError("GRU training needs at least 192 consecutive hourly readings.")
+    if eval_df.empty:
+        return pd.DataFrame()
+    timestamps = train_df.index.append(eval_df.index)
+    if not (timestamps[1:] - timestamps[:-1] == pd.Timedelta(hours=1)).all():
+        raise ValueError("Use consecutive hourly timestamps across the training and evaluation periods.")
+
     print(f"Preparing data for GRU model (PyTorch, device={DEVICE})...")
     
     # Prepare features: load + cyclic time features (efficient for NN)
@@ -217,13 +227,13 @@ def run_gru_backtest(train_df, eval_df):
     # Add cyclic time features (better than one-hot for NNs)
     train_data['hour_sin'] = np.sin(2 * np.pi * train_df.index.hour / 24)
     train_data['hour_cos'] = np.cos(2 * np.pi * train_df.index.hour / 24)
-    train_data['dow_sin'] = np.sin(2 * np.pi * train_df.index.dayofweek / 7)
-    train_data['dow_cos'] = np.cos(2 * np.pi * train_df.index.dayofweek / 7)
+    train_data['dow_sin'] = np.sin(2 * np.pi * train_df.index.day_of_week / 7)
+    train_data['dow_cos'] = np.cos(2 * np.pi * train_df.index.day_of_week / 7)
     
     eval_data['hour_sin'] = np.sin(2 * np.pi * eval_df.index.hour / 24)
     eval_data['hour_cos'] = np.cos(2 * np.pi * eval_df.index.hour / 24)
-    eval_data['dow_sin'] = np.sin(2 * np.pi * eval_df.index.dayofweek / 7)
-    eval_data['dow_cos'] = np.cos(2 * np.pi * eval_df.index.dayofweek / 7)
+    eval_data['dow_sin'] = np.sin(2 * np.pi * eval_df.index.day_of_week / 7)
+    eval_data['dow_cos'] = np.cos(2 * np.pi * eval_df.index.day_of_week / 7)
     
     # Scale data
     scaler = MinMaxScaler()
@@ -274,7 +284,7 @@ def run_gru_backtest(train_df, eval_df):
         if avg_loss < best_loss:
             best_loss = avg_loss
             patience_counter = 0
-            best_model_state = model.state_dict().copy()
+            best_model_state = deepcopy(model.state_dict())
         else:
             patience_counter += 1
             
@@ -304,8 +314,6 @@ def run_gru_backtest(train_df, eval_df):
     all_indices = []
     
     for i in range(0, n_eval_steps, stride):
-        if i + stride > n_eval_steps:
-            break
         current_X = full_seq[i : i + seq_length]
         all_inputs.append(current_X)
         all_indices.append(i)
@@ -334,7 +342,7 @@ def run_gru_backtest(train_df, eval_df):
         chunk_dates = eval_df.index[i : i + stride]
         chunk_actuals = eval_df['load'].iloc[i : i + stride]
         
-        for j in range(stride):
+        for j in range(len(chunk_dates)):
             predictions.append({
                 'timestamp': chunk_dates[j],
                 'y_true': chunk_actuals.iloc[j],

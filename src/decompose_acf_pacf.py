@@ -132,7 +132,7 @@ def main():
             continue
             
         df = pd.read_csv(file_path, parse_dates=['timestamp'], index_col='timestamp')
-        df = df.asfreq('H').ffill()
+        df = df.asfreq('h').ffill()
         
         # 1. Sanity Plot (Last 14 days)
         plt.figure(figsize=(12, 6))
