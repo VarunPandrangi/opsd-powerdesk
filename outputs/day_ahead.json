@@ -2,25 +2,31 @@
   "DE": {
     "hours": 5040,
     "excluded_hours": 0,
+    "weekly_residual_weight": 0.5,
+    "direct_mae_mw": 1542.49,
     "weekly_mae_mw": 2142.63,
-    "boosted_mae_mw": 1542.49,
-    "coverage_pct": 84.76,
-    "mean_band_width_mw": 5228.81
+    "boosted_mae_mw": 1479.48,
+    "coverage_pct": 86.69,
+    "mean_band_width_mw": 5259.01
   },
   "ES": {
     "hours": 5060,
     "excluded_hours": 3,
+    "weekly_residual_weight": 0.25,
+    "direct_mae_mw": 788.39,
     "weekly_mae_mw": 1163.9,
-    "boosted_mae_mw": 788.39,
-    "coverage_pct": 85.06,
-    "mean_band_width_mw": 2946.32
+    "boosted_mae_mw": 775.38,
+    "coverage_pct": 85.1,
+    "mean_band_width_mw": 2910.8
   },
   "FR": {
     "hours": 5048,
     "excluded_hours": 15,
+    "weekly_residual_weight": 0.25,
+    "direct_mae_mw": 1558.51,
     "weekly_mae_mw": 2377.54,
-    "boosted_mae_mw": 1558.51,
-    "coverage_pct": 92.43,
-    "mean_band_width_mw": 7798.96
+    "boosted_mae_mw": 1476.71,
+    "coverage_pct": 92.75,
+    "mean_band_width_mw": 7746.58
   }
 }

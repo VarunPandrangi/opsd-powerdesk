@@ -33,13 +33,20 @@ Open `http://localhost:8501`, choose a country, and move the timeline to inspect
 
 Choose **Day-ahead benchmark**. Select a date to compare the recorded load, a weekly baseline and a gradient-boosted forecast. Download the paired hours as CSV. Regenerate the [report](outputs/day_ahead.json) with `python -m src.day_ahead` after you install `requirements.txt`.
 
-| Grid | Test hours | Last week MAE (MW) | Boosted MAE (MW) | Coverage of nominal 90% band |
-| --- | ---: | ---: | ---: | ---: |
-| Germany | 5,040 | 2,142.63 | 1,542.49 | 84.76% |
-| Spain | 5,060 | 1,163.90 | 788.39 | 85.06% |
-| France | 5,048 | 2,377.54 | 1,558.51 | 92.43% |
+| Grid | Test hours | Last week MAE (MW) | Direct model MAE (MW) | Blend MAE (MW) | Band coverage |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Germany | 5,040 | 2,142.63 | 1,542.49 | **1,479.48** | 86.69% |
+| Spain | 5,060 | 1,163.90 | 788.39 | **775.38** | 85.10% |
+| France | 5,048 | 2,377.54 | 1,558.51 | **1,476.71** | 92.75% |
 
-The model uses calendar features and demand from at least 24 hours earlier. It does not need future wind or solar measurements. The first 80% of hours train the model. The next 10% set a separate error band for each hour of day. The final 10% measure performance. Splits start at midnight UTC. The comparison skips hours with missing targets or missing weekly lags. Coverage fell below the target in Germany and Spain. Treat the band as an estimate.
+The first model predicts demand directly. The second predicts the change from the same hour last week. It uses recent daily ranges and changes in the prior week's hourly load. Every measurement is at least 24 hours old at the target hour.
+
+1. Fit both models on the first 70% of the timeline.
+2. Use the next 10% to choose the weight that minimizes mean absolute error (MAE). Test weights from 0 to 100% in steps of 25%. Germany gave the second model 50% weight. Spain and France gave it 25%.
+3. Refit on the first 80%. Use the next 10% to estimate a 90% error band for each hour of the day.
+4. Score the final 10%. Start each split at midnight UTC. Skip missing targets and missing weekly lags for all methods.
+
+The blend reduced MAE on all three historical replays. Coverage fell short of 90% in Germany and Spain. Treat the band as an estimate. These dates were also used for earlier benchmarks. Check a new period before deployment.
 
 ## Saved test results
 
